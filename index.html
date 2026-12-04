@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>訪店報告書</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ネイルサロンらしい、やさしくてかわいい記入票
+   IDEA: カラーサンプルのチップとネイルボトルが並ぶサロンのカウンター
+   PICTURE: ヘッダーにネイルボトル。番号はカラーチップ風の丸
+   COLOUR and TYPE: ミルクピンク / ローズ / ラテ色。Zen Maru Gothic + Noto Sans JP
+   LAYOUT: 1カラムのフォーム、丸みのあるカード、ピル型ボタン */
+:root{color-scheme:light dark;--bg:light-dark(#fdf1f3,#221a1d);--panel:light-dark(#fff,#2d2327);--steel:light-dark(#fbe1e7,#3a2c31);--ink:light-dark(#4a3238,#f8e9ec);--mute:light-dark(#8f7278,#c7aab0);--red:light-dark(#e0537a,#f27b9d);--line:light-dark(#f1cfd7,#4a3a40)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans JP","Hiragino Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:0 max(4vw,14px)}
+button,input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:linear-gradient(135deg,light-dark(#f8c9d4,#4a2f38),light-dark(#fde3e8,#33252a));border-radius:0 0 28px 28px}
+.top .wrap{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-block:22px}
+.top h1{margin:0;font:700 28px/1.1 "Zen Maru Gothic","Noto Sans JP",sans-serif;letter-spacing:.04em;flex:1;display:flex;align-items:center;gap:12px}
+.top h1 small{display:block;font:500 13px/1.4 "Zen Maru Gothic",sans-serif;color:var(--mute);margin-top:6px}
+.tabs{display:flex;background:light-dark(#fff8,#0003);border-radius:999px;padding:4px;gap:4px}
+.tabs button{border:0;background:none;min-height:42px;padding:0 20px;border-radius:999px;font-weight:700;color:var(--ink);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--red);color:#fff;box-shadow:0 3px 10px light-dark(#e0537a55,#0006)}
+.status{font-size:13px;color:var(--mute);margin:14px 0 0}
+.status.err{color:var(--red)}
+</style>
+<header class="top">
+  <div class="wrap">
+    <h1><span>訪店報告書<small>ナイスネイル 九州エリア</small></span></h1>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tabNew" aria-selected="true">記入</button>
+      <button role="tab" id="tabList" aria-selected="false">一覧</button>
+    </div>
+  </div>
+</header>
+
+<style>
+.sheet{background:var(--panel);border:1px solid var(--line);border-radius:24px;margin:22px 0 40px;overflow:hidden;box-shadow:0 10px 30px light-dark(#e0537a1a,#0004)}
+.meta{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr);gap:14px;padding:20px;background:var(--steel)}
+@media(max-width:600px){.meta{grid-template-columns:minmax(0,1fr)}}
+label.f{display:block;font-weight:700;font-size:14px;margin-bottom:6px}
+.req{color:var(--red);margin-left:3px}
+input[type=text],input[type=date],textarea{width:100%;border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:10px 14px;font-size:16px;min-height:44px}
+input[type=text]:focus,input[type=date]:focus,textarea:focus{border-color:var(--red);outline:0;box-shadow:0 0 0 4px light-dark(#e0537a22,#f27b9d33)}
+::placeholder{color:light-dark(#c9aab1,#7d656b)}
+.pick{position:relative}
+.sugg{position:absolute;z-index:5;left:0;right:0;top:100%;margin-top:4px;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 24px #e0537a33;max-height:320px;overflow-y:auto}
+.sugg .g{font-size:12px;color:var(--mute);padding:8px 14px 2px;font-weight:700}
+.sugg button{display:block;width:100%;text-align:left;border:0;background:none;min-height:44px;padding:0 14px;cursor:pointer}
+.sugg button:hover,.sugg button.act{background:var(--steel)}
+.sugg .no{padding:12px 14px;color:var(--mute);font-size:14px}
+textarea{resize:vertical;min-height:110px;line-height:1.7}
+.sec{padding:20px;border-top:1px solid var(--line)}
+.sec h2{display:flex;align-items:center;gap:10px;margin:0 0 10px;font:700 17px/1.3 "Zen Maru Gothic","Noto Sans JP",sans-serif}
+.sec h2 b{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;font:700 15px/1 "Zen Maru Gothic",sans-serif;color:#fff;background:var(--c,var(--red));flex:none;box-shadow:inset -3px -3px 0 #0001,inset 3px 3px 0 #fff5}
+.sec:nth-of-type(2) h2 b{--c:#f27b9d}.sec:nth-of-type(3) h2 b{--c:#c9a0dc}.sec:nth-of-type(4) h2 b{--c:#7cc4b8}.sec:nth-of-type(5) h2 b{--c:#f5a76b}.sec:nth-of-type(6) h2 b{--c:#8fb3e8}
+.prev{display:none;background:light-dark(#fff0f4,#3a2a30);border-left:4px solid var(--red);border-radius:12px;padding:12px 14px;margin-bottom:10px;font-size:14px}
+.prev.on{display:block}
+.prev p{margin:4px 0;white-space:pre-wrap}
+.prev .h{font-weight:700}
+.lnk{border:0;background:none;color:var(--red);font-weight:700;padding:6px 0;cursor:pointer;min-height:36px}
+.drop{border:2px dashed light-dark(#eeb3c2,#6a4a55);background:light-dark(#fff7f9,#33262b);border-radius:18px;padding:18px;text-align:center;color:var(--mute);cursor:pointer}
+.drop.over{border-color:var(--red);color:var(--ink)}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-top:12px}
+.th{position:relative;aspect-ratio:1;border-radius:16px;overflow:hidden;background:var(--steel)}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.th button{position:absolute;top:4px;right:4px;width:32px;height:32px;border-radius:50%;border:0;background:#000b;color:#fff;font-size:18px;cursor:pointer}
+.foot{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:18px 20px;background:var(--steel)}
+.btn{min-height:48px;padding:0 28px;border-radius:999px;border:0;font-weight:700;cursor:pointer}
+.btn.pri{background:var(--red);color:#fff;box-shadow:0 4px 14px light-dark(#e0537a55,#0006)}
+.btn.pri:hover{filter:brightness(1.05);transform:translateY(-1px)}.btn{transition:transform .15s}
+.btn.sub{background:var(--panel);border:1px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:wait}
+.msg{font-size:14px;flex:1}
+.editbar{margin:0;background:var(--red);color:#fff;padding:12px 20px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.editbar[hidden]{display:none}
+.editbar .lnk{color:#fff;text-decoration:underline}
+.btn.del{background:none;color:var(--red);border:1px solid var(--red)}
+</style>
+<main class="wrap">
+<p class="status" id="status">保存先に接続中…</p>
+
+<form id="form" class="sheet" novalidate>
+  <p class="editbar" id="editbar" hidden><span>修正中：<b id="editinfo"></b></span><button type="button" class="lnk" id="cancelEdit">修正をやめる</button></p>
+  <div class="meta">
+    <div><label class="f" for="date">訪店日<span class="req">*</span></label><input type="date" id="date" required></div>
+    <div><label class="f" for="reporter">報告者<span class="req">*</span></label><input type="text" id="reporter" list="reporters" autocomplete="off" required><datalist id="reporters"></datalist></div>
+    <div class="pick"><label class="f" for="store">店舗<span class="req">*</span></label><input type="text" id="store" autocomplete="off" placeholder="店舗名で検索（例：博多）" role="combobox" aria-expanded="false" aria-controls="sugg" required><div class="sugg" id="sugg" role="listbox" hidden></div></div>
+  </div>
+
+  <div class="sec"><h2><b>1</b>現状把握</h2><textarea id="s1" placeholder="店舗の状況・スタッフの様子・数字など"></textarea></div>
+  <div class="sec"><h2><b>2</b>改善点</h2><textarea id="s2" placeholder="気になった点・改善が必要なところ"></textarea></div>
+  <div class="sec"><h2><b>3</b>次回行動</h2><textarea id="s3" placeholder="次回までに店舗・スタッフが取り組むこと"></textarea></div>
+  <div class="sec"><h2><b>4</b>前回からの継続対応</h2>
+    <div class="prev" id="prev"></div>
+    <textarea id="s4" placeholder="前回の次回行動・依頼事項の進み具合"></textarea></div>
+  <div class="sec"><h2><b>5</b>次回訪店時の対応依頼</h2><textarea id="s5" placeholder="次に訪店する人に確認してほしいこと"></textarea></div>
+
+  <div class="sec"><h2>写真</h2>
+    <div class="drop" id="drop" tabindex="0" role="button">＋ 写真を追加<br><small>タップして選択、またはドラッグ＆ドロップ</small></div>
+    <input type="file" id="file" accept="image/*" multiple hidden>
+    <div class="thumbs" id="thumbs"></div>
+  </div>
+
+  <div class="foot">
+    <button class="btn pri" type="submit" id="save">報告を保存</button>
+    <button class="btn sub" type="button" id="clear">クリア</button>
+    <span class="msg" id="msg" role="status"></span>
+  </div>
+</form>
+
+<style>
+#listView{display:none;margin:22px 0 40px}
+.filter{display:flex;gap:10px;margin-bottom:14px}
+.filter input{flex:1}
+.empty{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:32px;text-align:center;color:var(--mute)}
+.row{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:14px 16px;margin-bottom:10px;cursor:pointer;width:100%;text-align:left}
+.row:hover{border-color:var(--red);box-shadow:0 6px 18px #e0537a22}
+.row .d{font:700 22px/1.1 sans-serif;white-space:nowrap}
+.row .d small{display:block;font:500 12px/1.4 "Noto Sans JP",sans-serif;color:var(--mute)}
+.row .s{font-weight:700}
+.row .x{font-size:14px;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.detail{background:var(--panel);border:1px solid var(--line);border-radius:24px;overflow:hidden}
+.detail .hd{background:var(--steel);padding:18px 20px}
+.detail .hd h2{margin:0;font-size:22px}
+.detail .hd p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.detail .sec p{margin:0;white-space:pre-wrap}
+.detail .none{color:var(--mute)}
+.detail .thumbs a{display:block}
+</style>
+<section id="listView">
+  <div id="listBox">
+    <div class="filter"><input type="text" id="q" placeholder="店舗名・報告者で絞り込み" aria-label="絞り込み"></div>
+    <div id="rows"></div>
+  </div>
+  <div id="detailBox" hidden></div>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const SECS=[["s1","現状把握"],["s2","改善点"],["s3","次回行動"],["s4","前回からの継続対応"],["s5","次回訪店時の対応依頼"]];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const fmt=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(s||"");if(!m)return esc(s);const w="日月火水木金土"[new Date(+m[1],m[2]-1,+m[3]).getDay()];return `${+m[2]}/${+m[3]}<small>${m[1]}年（${w}）</small>`};
+const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+const SB="https://pklnnihgqjbkytdfgvwr.supabase.co";
+const KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBrbG5uaWhncWpia3l0ZGZndndyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODExNTM4MjEsImV4cCI6MjA5NjcyOTgyMX0.GYDAriZX2ZVERt1HuexRGzLbwgayoKZwvfXdhZBNw5o";
+const H={apikey:KEY,Authorization:"Bearer "+KEY};
+const photoUrl=p=>SB+"/storage/v1/object/public/visit-photos/"+p.split("/").map(encodeURIComponent).join("/");
+let reports=[],photos=[],saving=false,online=false;
+const fromRow=r=>({id:r.id,visitDate:r.visit_date,reporter:r.reporter,store:r.store,s1:r.s1||"",s2:r.s2||"",s3:r.s3||"",s4:r.s4||"",s5:r.s5||"",photos:r.photos||[],createdAt:Date.parse(r.created_at)||0,updatedAt:r.updated_at||""});
+let editing=null;
+async function loadReports(){
+  const res=await fetch(SB+"/rest/v1/visit_reports?select=*&order=visit_date.desc,created_at.desc&limit=1000",{headers:H});
+  if(!res.ok)throw new Error("読み込みエラー（"+res.status+"）");
+  reports=(await res.json()).map(fromRow);
+}
+async function uploadPhoto(blob){
+  const ext=(blob.type||"").includes("png")?"png":"jpg";
+  const path=today()+"/"+Date.now().toString(36)+Math.random().toString(36).slice(2,8)+"."+ext;
+  const res=await fetch(SB+"/storage/v1/object/visit-photos/"+path,{method:"POST",headers:Object.assign({"Content-Type":blob.type||"image/jpeg","x-upsert":"false"},H),body:blob});
+  if(!res.ok)throw new Error("写真のアップロードに失敗しました（"+res.status+"）");
+  return path;
+}
+
+/* --- tabs --- */
+function show(tab){
+  $("tabNew").setAttribute("aria-selected",tab==="new");
+  $("tabList").setAttribute("aria-selected",tab==="list");
+  $("form").style.display=tab==="new"?"":"none";
+  $("listView").style.display=tab==="list"?"block":"none";
+  if(tab==="list")closeDetail();
+}
+$("tabNew").onclick=()=>show("new");
+$("tabList").onclick=()=>show("list");
+
+/* --- draft (this browser only) --- */
+const fields=["date","reporter","store","s1","s2","s3","s4","s5"];
+function saveDraft(){if(editing)return;const o={};fields.forEach(f=>o[f]=$(f).value);ls.set("houten-draft",o)}
+function loadDraft(){
+  const d=ls.get("houten-draft")||{};
+  fields.forEach(f=>{if(d[f])$(f).value=d[f]});
+  if(!$("date").value)$("date").value=today();
+  if(!$("reporter").value)$("reporter").value=ls.get("houten-reporter")||"";
+}
+fields.forEach(f=>$(f).addEventListener("input",saveDraft));
+loadDraft();
+
+/* --- photos --- */
+function addFiles(list){
+  for(const f of list){if(!f.type.startsWith("image/"))continue;photos.push({file:f,url:URL.createObjectURL(f)})}
+  drawThumbs();
+}
+function drawThumbs(){
+  $("thumbs").innerHTML=photos.map((p,i)=>`<div class="th"><img src="${p.url}" alt="写真${i+1}"><button type="button" data-i="${i}" aria-label="写真${i+1}を削除">×</button></div>`).join("");
+}
+$("thumbs").onclick=e=>{const i=e.target.dataset.i;if(i==null)return;if(photos[i].file)URL.revokeObjectURL(photos[i].url);photos.splice(+i,1);drawThumbs()};
+$("drop").onclick=()=>$("file").click();
+$("drop").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();$("file").click()}};
+$("file").onchange=e=>{addFiles(e.target.files);e.target.value=""};
+["dragover","dragenter"].forEach(t=>$("drop").addEventListener(t,e=>{e.preventDefault();$("drop").classList.add("over")}));
+["dragleave","drop"].forEach(t=>$("drop").addEventListener(t,e=>{e.preventDefault();$("drop").classList.remove("over")}));
+$("drop").addEventListener("drop",e=>addFiles(e.dataTransfer.files));
+
+/* shrink big photos before upload */
+function shrink(file,max=1600){
+  return new Promise(res=>{
+    const img=new Image();
+    img.onload=()=>{
+      const r=Math.min(1,max/Math.max(img.width,img.height));
+      if(r===1&&file.size<1.5e6)return res(file);
+      const c=document.createElement("canvas");c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);
+      c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+      c.toBlob(b=>res(b||file),"image/jpeg",.85);
+    };
+    img.onerror=()=>res(file);
+    img.src=URL.createObjectURL(file);
+  });
+}
+
+/* --- previous report for the store --- */
+function latestFor(store,excludeDate){
+  const s=store.trim();if(!s)return null;
+  return reports.filter(r=>r.store===s&&r.id!==editing).sort((a,b)=>(b.visitDate||"").localeCompare(a.visitDate||"")||(b.createdAt||0)-(a.createdAt||0))[0]||null;
+}
+function drawPrev(){
+  const r=latestFor($("store").value);const box=$("prev");
+  if(!r||(!r.s3&&!r.s5)){box.classList.remove("on");box.innerHTML="";return}
+  box.innerHTML=`<div class="h">前回の訪店（${esc(r.visitDate)}・${esc(r.reporter)}）</div>`+
+    (r.s3?`<p><b>次回行動：</b>${esc(r.s3)}</p>`:"")+
+    (r.s5?`<p><b>対応依頼：</b>${esc(r.s5)}</p>`:"")+
+    `<button type="button" class="lnk" id="quote">④に引用する</button>`;
+  box.classList.add("on");
+  $("quote").onclick=()=>{
+    const t=[r.s3&&"【前回の次回行動】\n"+r.s3,r.s5&&"【前回の対応依頼】\n"+r.s5].filter(Boolean).join("\n\n")+"\n\n→ ";
+    $("s4").value=$("s4").value?$("s4").value+"\n\n"+t:t;saveDraft();$("s4").focus();
+  };
+}
+$("store").addEventListener("input",drawPrev);
+
+/* --- 九州エリア店舗の検索 --- */
+const STORES=[
+  ["福岡県",["博多店","博多ミスト店","六本松店","大橋店","香椎店","アクロスモール春日店","西鉄二日市店","西鉄久留米店","小倉店","サニーサイドモール小倉店"]],
+  ["佐賀県",["佐賀店"]],
+  ["山口県",["シーモール下関店"]]
+];
+const ALL=STORES.flatMap(([p,ns])=>ns);
+const norm=s=>s.replace(/\s|店$/g,"");
+let act=-1;
+function drawSugg(){
+  const q=norm($("store").value.trim());
+  const groups=STORES.map(([p,ns])=>[p,ns.filter(n=>!q||n.includes(q))]).filter(g=>g[1].length);
+  let i=0;
+  $("sugg").innerHTML=groups.length?groups.map(([p,ns])=>`<div class="g">${p}</div>`+ns.map(n=>`<button type="button" role="option" data-n="${n}" data-i="${i++}">${n}</button>`).join("")).join("")
+    :`<div class="no">該当する店舗がありません</div>`;
+  act=-1;$("sugg").hidden=false;$("store").setAttribute("aria-expanded","true");
+}
+function hideSugg(){$("sugg").hidden=true;$("store").setAttribute("aria-expanded","false")}
+function pickStore(n){$("store").value=n;hideSugg();saveDraft();drawPrev()}
+$("store").addEventListener("focus",drawSugg);
+$("store").addEventListener("input",drawSugg);
+$("store").addEventListener("blur",()=>setTimeout(hideSugg,150));
+$("sugg").addEventListener("mousedown",e=>e.preventDefault());
+$("sugg").onclick=e=>{const b=e.target.closest("button");if(b)pickStore(b.dataset.n)};
+$("store").addEventListener("keydown",e=>{
+  const bs=[...$("sugg").querySelectorAll("button")];
+  if($("sugg").hidden||!bs.length)return;
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();act=(act+(e.key==="ArrowDown"?1:-1)+bs.length)%bs.length;bs.forEach((b,i)=>b.classList.toggle("act",i===act));bs[act].scrollIntoView({block:"nearest"})}
+  else if(e.key==="Enter"){e.preventDefault();pickStore((bs[act]||bs[0]).dataset.n)}
+  else if(e.key==="Escape")hideSugg();
+});
+
+/* --- save --- */
+function setMsg(t,err){$("msg").textContent=t;$("msg").style.color=err?"var(--red)":""}
+$("form").addEventListener("submit",async e=>{
+  e.preventDefault();if(saving)return;
+  const v=Object.fromEntries(fields.map(f=>[f,$(f).value.trim()]));
+  const miss=[["date","訪店日"],["reporter","報告者"],["store","店舗"]].filter(([k])=>!v[k]).map(x=>x[1]);
+  if(miss.length){setMsg(miss.join("・")+"を入力してください",true);$(miss[0]==="訪店日"?"date":miss[0]==="報告者"?"reporter":"store").focus();return}
+  if(!ALL.includes(v.store)){setMsg("店舗は候補から選んでください",true);$("store").focus();return}
+
+  saving=true;$("save").disabled=true;
+  try{
+    const ph=[],nNew=photos.filter(x=>x.file).length;let k=0;
+    for(const x of photos){
+      if(x.path){ph.push(x.path);continue}
+      setMsg(`写真をアップロード中… ${++k}/${nNew}`);
+      ph.push(await uploadPhoto(await shrink(x.file)));
+    }
+    setMsg("保存中…");
+    const body={visit_date:v.date,reporter:v.reporter,store:v.store,s1:v.s1,s2:v.s2,s3:v.s3,s4:v.s4,s5:v.s5,photos:ph};
+    const wasEdit=editing;
+    if(wasEdit)body.updated_at=new Date().toISOString();
+    const res=await fetch(SB+"/rest/v1/visit_reports"+(wasEdit?"?id=eq."+encodeURIComponent(wasEdit):""),{method:wasEdit?"PATCH":"POST",headers:Object.assign({"Content-Type":"application/json",Prefer:"return=representation"},H),body:JSON.stringify(body)});
+    if(!res.ok)throw new Error("保存エラー（"+res.status+"）");
+    const [row]=await res.json();
+    if(row){const r=fromRow(row);const i=reports.findIndex(x=>x.id===r.id);if(i>=0)reports[i]=r;else reports.unshift(r)}
+    else if(wasEdit)throw new Error("この報告は削除されています");
+    drawList();$("status").textContent=`保存済みの報告 ${reports.length}件`;
+    ls.set("houten-reporter",v.reporter);
+    resetForm();
+    setMsg(wasEdit?`修正しました（${v.store}・${v.date}）`:`保存しました（${v.store}・${v.date}）`);
+  }catch(err){setMsg("保存できませんでした："+(err&&err.message||err),true)}
+  finally{saving=false;$("save").disabled=false}
+});
+$("clear").onclick=()=>{
+  if($("clear").dataset.ok!=="1"){$("clear").dataset.ok="1";$("clear").textContent="本当にクリア？";setTimeout(()=>{$("clear").dataset.ok="";$("clear").textContent="クリア"},3000);return}
+  resetForm();
+  $("clear").dataset.ok="";$("clear").textContent="クリア";setMsg("");
+};
+
+function resetForm(){
+  photos.forEach(p=>{if(p.file)URL.revokeObjectURL(p.url)});photos=[];drawThumbs();
+  const wasEdit=editing;editing=null;$("editbar").hidden=true;$("save").textContent="報告を保存";
+  ["store","s1","s2","s3","s4","s5"].forEach(f=>$(f).value="");$("date").value=today();
+  if(wasEdit)loadDraft();else saveDraft();
+  drawPrev();
+}
+function startEdit(r){
+  editing=r.id;
+  $("date").value=r.visitDate||today();$("reporter").value=r.reporter||"";$("store").value=r.store||"";
+  SECS.forEach(([k])=>$(k).value=r[k]||"");
+  photos.forEach(p=>{if(p.file)URL.revokeObjectURL(p.url)});
+  photos=(r.photos||[]).filter(p=>/^[\w\-\/.]+$/.test(p)).map(p=>({path:p,url:photoUrl(p)}));drawThumbs();
+  $("editinfo").textContent=`${r.store}（${r.visitDate}・${r.reporter}）`;
+  $("editbar").hidden=false;$("save").textContent="修正を保存";setMsg("");
+  show("new");drawPrev();window.scrollTo(0,0);
+}
+$("cancelEdit").onclick=()=>{resetForm();setMsg("")};
+
+/* --- list --- */
+function drawList(){
+  const q=$("q").value.trim();
+  const rs=reports.filter(r=>!q||(r.store||"").includes(q)||(r.reporter||"").includes(q))
+    .sort((a,b)=>(b.visitDate||"").localeCompare(a.visitDate||"")||(b.createdAt||0)-(a.createdAt||0));
+  $("rows").innerHTML=rs.length?rs.map(r=>`<button class="row" data-id="${esc(r.id)}"><div class="d">${fmt(r.visitDate)}</div><div><div class="s">${esc(r.store)}　<span style="font-weight:400;color:var(--mute)">${esc(r.reporter)}</span>${r.photos&&r.photos.length?`　<span style="font-weight:400;color:var(--mute)">写真${r.photos.length}枚</span>`:""}</div><div class="x">${esc(r.s1||r.s2||"")}</div></div></button>`).join("")
+    :`<div class="empty">${reports.length?"該当する報告がありません":"まだ報告がありません。「記入」から最初の報告を保存してください。"}</div>`;
+  const uniq=k=>[...new Set(reports.map(r=>r[k]).filter(Boolean))].sort();
+  $("reporters").innerHTML=uniq("reporter").map(s=>`<option value="${esc(s)}">`).join("");
+}
+$("q").addEventListener("input",drawList);
+$("rows").onclick=e=>{const b=e.target.closest(".row");if(b)openDetail(b.dataset.id)};
+
+function asText(r){
+  return `【訪店報告】${r.store}\n訪店日：${r.visitDate}\n報告者：${r.reporter}\n\n`+SECS.map(([k,n],i)=>`${"①②③④⑤"[i]}${n}\n${r[k]||"—"}`).join("\n\n");
+}
+function openDetail(id){
+  const r=reports.find(x=>x.id===id);if(!r)return;
+  const ph=(r.photos||[]).filter(p=>/^[\w\-\/.]+$/.test(p));
+  $("detailBox").innerHTML=`<p><button class="lnk" id="back">← 一覧に戻る</button></p>
+  <div class="detail"><div class="hd"><h2>${esc(r.store)}</h2><p>${esc(r.visitDate)}　報告者：${esc(r.reporter)}${r.updatedAt?`　（修正：${esc(new Date(r.updatedAt).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}))}）`:""}</p></div>
+  ${SECS.map(([k,n],i)=>`<div class="sec"><h2><b>${i+1}</b>${n}</h2>${r[k]?`<p>${esc(r[k])}</p>`:`<p class="none">記入なし</p>`}</div>`).join("")}
+  ${ph.length?`<div class="sec"><h2>写真</h2><div class="thumbs">${ph.map((p,i)=>`<a href="${esc(photoUrl(p))}" target="_blank" rel="noopener"><div class="th"><img src="${esc(photoUrl(p))}" alt="写真${i+1}" loading="lazy"></div></a>`).join("")}</div></div>`:""}
+  <div class="foot"><button class="btn pri" id="edit">修正する</button><button class="btn sub" id="copy">テキストをコピー</button><button class="btn del" id="del">削除</button><span class="msg" id="cmsg"></span></div></div>`;
+  $("listBox").hidden=true;$("detailBox").hidden=false;window.scrollTo(0,0);
+  $("back").onclick=closeDetail;
+  $("edit").onclick=()=>startEdit(r);
+  $("del").onclick=async()=>{
+    const b=$("del");
+    if(b.dataset.ok!=="1"){b.dataset.ok="1";b.textContent="本当に削除する？";setTimeout(()=>{if(b.isConnected){b.dataset.ok="";b.textContent="削除"}},4000);return}
+    b.disabled=true;$("cmsg").textContent="削除中…";
+    try{
+      const res=await fetch(SB+"/rest/v1/visit_reports?id=eq."+encodeURIComponent(r.id),{method:"DELETE",headers:H});
+      if(!res.ok)throw new Error("削除エラー（"+res.status+"）");
+      reports=reports.filter(x=>x.id!==r.id);if(editing===r.id)resetForm();
+      closeDetail();drawList();$("status").textContent=`保存済みの報告 ${reports.length}件`;
+    }catch(err){b.disabled=false;$("cmsg").textContent="削除できませんでした："+(err&&err.message||err)}
+  };
+  $("copy").onclick=async()=>{try{await navigator.clipboard.writeText(asText(r));$("cmsg").textContent="コピーしました（LINEなどに貼り付けできます）"}catch(e){$("cmsg").textContent="コピーできませんでした"}};
+}
+function closeDetail(){$("detailBox").hidden=true;$("listBox").hidden=false}
+
+/* --- connect --- */
+async function refresh(){
+  const st=$("status");
+  try{await loadReports();online=true;st.classList.remove("err");st.textContent=`保存済みの報告 ${reports.length}件`;drawList();drawPrev()}
+  catch(err){st.textContent="報告を読み込めませんでした："+(err&&err.message||err)+"（下書きはこの端末に残ります）";st.classList.add("err")}
+}
+refresh();
+$("tabList").addEventListener("click",refresh);
+/* ほかの人の報告も自動で反映（30秒ごと・画面に戻ったとき） */
+setInterval(()=>{if(document.visibilityState==="visible"&&!saving)refresh()},30000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&!saving)refresh()});
+}
+</script>
+</body>
+</html>
