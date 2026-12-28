@@ -121,6 +121,30 @@ textarea{resize:vertical;min-height:110px;line-height:1.7}
 </form>
 
 <style>
+.view{display:flex;gap:8px;margin-bottom:12px}
+.view button{min-height:44px;padding:0 20px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-weight:700;cursor:pointer}
+.view button[aria-pressed=true]{background:var(--red);color:#fff;border-color:var(--red)}
+.pref{font-size:13px;font-weight:700;color:var(--mute);margin:16px 4px 6px}
+.shops{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.shop{min-height:76px;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px;cursor:pointer}
+.shop:hover{border-color:var(--red)}
+.shop b{display:block;line-height:1.4}.shop small{color:var(--mute);font-size:13px}
+.shop:disabled{opacity:.55;cursor:default}
+.histhd{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin:4px 4px 12px}
+.histhd h2{margin:0;font:700 22px/1.3 "Zen Maru Gothic","Noto Sans JP",sans-serif}
+.hist{background:var(--panel);border:1px solid var(--line);border-radius:20px;margin-bottom:12px;overflow:hidden}
+.hist summary{cursor:pointer;padding:14px 18px;list-style:none;position:relative;padding-right:44px}
+.hist summary::-webkit-details-marker{display:none}
+.hist summary::after{content:"＋";position:absolute;right:18px;top:14px;color:var(--red);font-weight:700}
+.hist[open] summary::after{content:"－"}
+.hist summary b{font-size:18px}.hist summary span{color:var(--mute);font-size:14px;margin-left:10px}
+.hist summary em{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-style:normal;font-size:14px;color:var(--mute);margin-top:4px}
+.hist[open] summary{background:var(--steel)}.hist[open] summary em{display:none}
+.hist .bd{padding:4px 18px 14px}
+.hist h3{display:flex;align-items:center;gap:8px;font-size:16px;margin:22px 0 8px}
+.hist h3 b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;font-size:13px;color:#fff;background:var(--c)}
+.lines div{position:relative;padding-left:16px;margin:0 0 10px;line-height:1.75;overflow-wrap:anywhere}
+.lines div::before{content:"";position:absolute;left:2px;top:.75em;width:5px;height:5px;border-radius:50%;background:var(--line);outline:1px solid var(--mute)}
 #listView{display:none;margin:22px 0 40px}
 .filter{display:flex;gap:10px;margin-bottom:14px}
 .filter input{flex:1}
@@ -141,6 +165,7 @@ textarea{resize:vertical;min-height:110px;line-height:1.7}
 </style>
 <section id="listView">
   <div id="listBox">
+    <div class="view"><button type="button" id="vDate" aria-pressed="true">日付順</button><button type="button" id="vStore" aria-pressed="false">店舗別</button></div>
     <div class="filter"><input type="text" id="q" placeholder="店舗名・報告者で絞り込み" aria-label="絞り込み"></div>
     <div id="rows"></div>
   </div>
@@ -183,7 +208,7 @@ function show(tab){
   $("tabList").setAttribute("aria-selected",tab==="list");
   $("form").style.display=tab==="new"?"":"none";
   $("listView").style.display=tab==="list"?"block":"none";
-  if(tab==="list")closeDetail();
+  if(tab==="list"){histStore=null;closeDetail()}
 }
 $("tabNew").onclick=()=>show("new");
 $("tabList").onclick=()=>show("list");
@@ -342,18 +367,64 @@ function startEdit(r){
 }
 $("cancelEdit").onclick=()=>{resetForm();setMsg("")};
 
+/* --- 店舗ごとの履歴 --- */
+let byStore=ls.get("houten-view")==="store",histStore=null;
+const byNew=(a,b)=>(b.visitDate||"").localeCompare(a.visitDate||"")||(b.createdAt||0)-(a.createdAt||0);
+function setView(v){byStore=v;ls.set("houten-view",v?"store":"date");$("vDate").setAttribute("aria-pressed",!v);$("vStore").setAttribute("aria-pressed",v);$("q").placeholder=v?"店舗名で絞り込み":"店舗名・報告者で絞り込み"}
+setView(byStore);
+$("vDate").onclick=()=>{setView(false);drawList()};
+$("vStore").onclick=()=>{setView(true);drawList()};
+/* 表示だけ、文ごとに行を分ける（保存されている文章は変えない） */
+function lines(t){
+  const out=[];
+  for(const l of String(t).split("\n")){
+    let d=0,c="";
+    for(const ch of l){
+      c+=ch;
+      if("「（(【".includes(ch))d++;else if("」）)】".includes(ch))d=Math.max(0,d-1);
+      if(ch==="。"&&!d){out.push(c);c=""}
+    }
+    out.push(c);
+  }
+  return `<div class="lines">${out.map(x=>x.trim().replace(/^[・•]\s*/,"")).filter(x=>x&&!/^ー+$/.test(x)).map(x=>`<div>${esc(x)}</div>`).join("")}</div>`;
+}
+const DOT=["#d94f78","#8f62a8","#3d8a7d","#b8662a","#4c74b5"];
+function shopsHtml(q){
+  const known=new Set(ALL),other=[...new Set(reports.map(r=>r.store).filter(n=>n&&!known.has(n)))];
+  return [...STORES,["その他",other]].map(([p,ns])=>{
+    const l=ns.filter(n=>!q||n.includes(q));
+    return l.length?`<div class="pref">${p}</div><div class="shops">`+l.map(n=>{
+      const rs=reports.filter(r=>r.store===n).sort(byNew);
+      return `<button type="button" class="shop" data-store="${esc(n)}"${rs.length?"":" disabled"}><b>${esc(n)}</b><small>${rs.length?rs.length+"件・最終 "+esc(rs[0].visitDate.slice(5).split("-").map(Number).join("/")):"報告なし"}</small></button>`}).join("")+"</div>":"";
+  }).join("")||`<div class="empty">該当する店舗がありません</div>`;
+}
+function openStore(n,openId){
+  histStore=n;
+  const rs=reports.filter(r=>r.store===n).sort(byNew);
+  if(!rs.length){histStore=null;closeDetail();return}
+  const cur=openId&&rs.some(r=>r.id===openId)?openId:rs[0].id;
+  $("detailBox").innerHTML=`<p><button class="lnk" id="back">← 店舗一覧に戻る</button></p>
+  <div class="histhd"><h2>${esc(n)}</h2><button type="button" class="lnk" id="all">すべて開く</button></div>`+
+  rs.map(r=>`<details class="hist" data-id="${esc(r.id)}"${r.id===cur?" open":""}><summary><b>${esc(r.visitDate.replace(/-/g,"/"))}</b><span>${esc(r.reporter)}${r.photos&&r.photos.length?`　写真${r.photos.length}枚`:""}</span><em>${esc(r.s1||r.s2)}</em></summary><div class="bd">${SECS.map(([k,t],i)=>r[k]?`<h3><b style="--c:${DOT[i]}">${i+1}</b>${t}</h3>${lines(r[k])}`:"").join("")}<button type="button" class="lnk" data-open="${esc(r.id)}">写真・修正・コピーはこちら</button></div></details>`).join("");
+  $("listBox").hidden=true;$("detailBox").hidden=false;window.scrollTo(0,0);
+  $("back").onclick=()=>{histStore=null;closeDetail()};
+  $("all").onclick=()=>{const ds=[...$("detailBox").querySelectorAll("details")],o=ds.some(d=>!d.open);ds.forEach(d=>d.open=o);$("all").textContent=o?"すべて閉じる":"すべて開く"};
+  $("detailBox").querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>openDetail(b.dataset.open));
+  if(openId)$("detailBox").querySelector("details[open]").scrollIntoView();
+}
+
 /* --- list --- */
 function drawList(){
   const q=$("q").value.trim();
   const rs=reports.filter(r=>!q||(r.store||"").includes(q)||(r.reporter||"").includes(q))
     .sort((a,b)=>(b.visitDate||"").localeCompare(a.visitDate||"")||(b.createdAt||0)-(a.createdAt||0));
-  $("rows").innerHTML=rs.length?rs.map(r=>`<button class="row" data-id="${esc(r.id)}"><div class="d">${fmt(r.visitDate)}</div><div><div class="s">${esc(r.store)}　<span style="font-weight:400;color:var(--mute)">${esc(r.reporter)}</span>${r.photos&&r.photos.length?`　<span style="font-weight:400;color:var(--mute)">写真${r.photos.length}枚</span>`:""}</div><div class="x">${esc(r.s1||r.s2||"")}</div></div></button>`).join("")
+  $("rows").innerHTML=byStore?shopsHtml(q):rs.length?rs.map(r=>`<button class="row" data-id="${esc(r.id)}"><div class="d">${fmt(r.visitDate)}</div><div><div class="s">${esc(r.store)}　<span style="font-weight:400;color:var(--mute)">${esc(r.reporter)}</span>${r.photos&&r.photos.length?`　<span style="font-weight:400;color:var(--mute)">写真${r.photos.length}枚</span>`:""}</div><div class="x">${esc(r.s1||r.s2||"")}</div></div></button>`).join("")
     :`<div class="empty">${reports.length?"該当する報告がありません":"まだ報告がありません。「記入」から最初の報告を保存してください。"}</div>`;
   const uniq=k=>[...new Set(reports.map(r=>r[k]).filter(Boolean))].sort();
   $("reporters").innerHTML=uniq("reporter").map(s=>`<option value="${esc(s)}">`).join("");
 }
 $("q").addEventListener("input",drawList);
-$("rows").onclick=e=>{const b=e.target.closest(".row");if(b)openDetail(b.dataset.id)};
+$("rows").onclick=e=>{const s=e.target.closest(".shop");if(s){openStore(s.dataset.store);return}const b=e.target.closest(".row");if(b)openDetail(b.dataset.id)};
 
 function asText(r){
   return `【訪店報告】${r.store}\n訪店日：${r.visitDate}\n報告者：${r.reporter}\n\n`+SECS.map(([k,n],i)=>`${"①②③④⑤"[i]}${n}\n${r[k]||"—"}`).join("\n\n");
@@ -361,13 +432,13 @@ function asText(r){
 function openDetail(id){
   const r=reports.find(x=>x.id===id);if(!r)return;
   const ph=(r.photos||[]).filter(p=>/^[\w\-\/.]+$/.test(p));
-  $("detailBox").innerHTML=`<p><button class="lnk" id="back">← 一覧に戻る</button></p>
+  $("detailBox").innerHTML=`<p><button class="lnk" id="back">← ${histStore?"履歴":"一覧"}に戻る</button></p>
   <div class="detail"><div class="hd"><h2>${esc(r.store)}</h2><p>${esc(r.visitDate)}　報告者：${esc(r.reporter)}${r.updatedAt?`　（修正：${esc(new Date(r.updatedAt).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}))}）`:""}</p></div>
-  ${SECS.map(([k,n],i)=>`<div class="sec"><h2><b>${i+1}</b>${n}</h2>${r[k]?`<p>${esc(r[k])}</p>`:`<p class="none">記入なし</p>`}</div>`).join("")}
+  ${SECS.map(([k,n],i)=>`<div class="sec"><h2><b>${i+1}</b>${n}</h2>${r[k]?lines(r[k]):`<p class="none">記入なし</p>`}</div>`).join("")}
   ${ph.length?`<div class="sec"><h2>写真</h2><div class="thumbs">${ph.map((p,i)=>`<a href="${esc(photoUrl(p))}" target="_blank" rel="noopener"><div class="th"><img src="${esc(photoUrl(p))}" alt="写真${i+1}" loading="lazy"></div></a>`).join("")}</div></div>`:""}
   <div class="foot"><button class="btn pri" id="edit">修正する</button><button class="btn sub" id="copy">テキストをコピー</button><button class="btn del" id="del">削除</button><span class="msg" id="cmsg"></span></div></div>`;
   $("listBox").hidden=true;$("detailBox").hidden=false;window.scrollTo(0,0);
-  $("back").onclick=closeDetail;
+  $("back").onclick=()=>histStore?openStore(histStore,r.id):closeDetail();
   $("edit").onclick=()=>startEdit(r);
   $("del").onclick=async()=>{
     const b=$("del");
@@ -377,7 +448,7 @@ function openDetail(id){
       const res=await fetch(SB+"/rest/v1/visit_reports?id=eq."+encodeURIComponent(r.id),{method:"DELETE",headers:H});
       if(!res.ok)throw new Error("削除エラー（"+res.status+"）");
       reports=reports.filter(x=>x.id!==r.id);if(editing===r.id)resetForm();
-      closeDetail();drawList();$("status").textContent=`保存済みの報告 ${reports.length}件`;
+      drawList();if(histStore)openStore(histStore);else closeDetail();$("status").textContent=`保存済みの報告 ${reports.length}件`;
     }catch(err){b.disabled=false;$("cmsg").textContent="削除できませんでした："+(err&&err.message||err)}
   };
   $("copy").onclick=async()=>{try{await navigator.clipboard.writeText(asText(r));$("cmsg").textContent="コピーしました（LINEなどに貼り付けできます）"}catch(e){$("cmsg").textContent="コピーできませんでした"}};
